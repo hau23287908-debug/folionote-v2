@@ -11,6 +11,7 @@ import {
   Flag,
   ImagePlus,
   Lock,
+  Maximize2,
   RotateCcw,
   ShieldAlert,
   Trash2,
@@ -124,7 +125,6 @@ function hydrateAnswersFromAttempt(attempt: ExamAttempt): Record<string, Questio
   }
   return map;
 }
-
 export function ExamRunner({
   exam,
   role,
@@ -135,7 +135,7 @@ export function ExamRunner({
   onRequireLogin,
   onAttemptSaved,
 }: ExamRunnerProps) {
-  const isAuthenticated = (role === 'student' || role === 'admin') && Boolean(authToken);
+  const isAuthenticated = (role === 'student' || role === 'admin' || role === 'teacher') && Boolean(authToken);
   const userKey = role === 'admin' ? 'admin' : studentUser?.id || studentUser?.username || 'anon';
   const draftStorageKey = `folionote-draft:${exam.id}:${userKey}`;
   const maxTabSwitches = Math.max(1, exam.maxTabSwitches ?? 3);
@@ -143,11 +143,10 @@ export function ExamRunner({
   const [classCodeInput, setClassCodeInput] = useState('');
   const [verifiedClassCode, setVerifiedClassCode] = useState('');
   const [needsClassCodeGate, setNeedsClassCodeGate] = useState(
-    Boolean(exam.requiresClassCode && role !== 'admin' && !initialReviewAttempt),
+    Boolean(exam.requiresClassCode && role !== 'admin' && role !== 'teacher' && !initialReviewAttempt),
   );
   const [startError, setStartError] = useState('');
   const [isStartingSession, setIsStartingSession] = useState(false);
-
   const [serverSession, setServerSession] = useState<ExamStartSession | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(exam.durationMinutes * 60);
@@ -162,6 +161,7 @@ export function ExamRunner({
   const [markedReview, setMarkedReview] = useState<Record<string, boolean>>({});
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [tabWarningBanner, setTabWarningBanner] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [uploadingQuestionId, setUploadingQuestionId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState('');
@@ -172,21 +172,40 @@ export function ExamRunner({
   );
   const [expandedSolutions, setExpandedSolutions] = useState<Record<string, boolean>>({});
 
-  // Question error report inline state
   const [reportingQuestionId, setReportingQuestionId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportMessage, setReportMessage] = useState('');
 
-  // Guards for anti-cheat false positives during file/camera picker or modal focus loss
   const isPickingEssayFileRef = useRef(false);
   const pickerTimeoutRef = useRef<number | null>(null);
   const lastTabEventAtRef = useRef(0);
   const autoSubmitTriggeredRef = useRef(false);
   const latestAnswersRef = useRef(answers);
+
   useEffect(() => {
     latestAnswersRef.current = answers;
   }, [answers]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen browser blocks
+    }
+  };
 
   useEffect(() => {
     if (!isAuthenticated || !authToken || submitted || needsClassCodeGate) return;
@@ -206,7 +225,7 @@ export function ExamRunner({
           );
         }
       } catch {
-        // Bỏ qua nếu mạng chập chờn lúc mở đề
+        // Ignore transient errors
       }
     })();
     return () => {
@@ -262,14 +281,15 @@ export function ExamRunner({
           // Ignore malformed local draft
         }
       }
-
+      const shouldShuffleQuestions = exam.shuffleQuestions !== false;
+      const shouldShuffleOptions = exam.shuffleOptions !== false;
       const ids = exam.questions.map((q) => q.id);
-      setQuestionOrder(exam.shuffleQuestions ? shuffleIds(ids) : ids);
+      setQuestionOrder(shouldShuffleQuestions ? shuffleIds(ids) : ids);
       const optMap: Record<string, string[]> = {};
       for (const q of exam.questions) {
         if (getQuestionType(q) === 'trac_nghiem') {
           const optIds = (q.options ?? []).map((o) => o.id);
-          optMap[q.id] = exam.shuffleOptions ? shuffleIds(optIds) : optIds;
+          optMap[q.id] = shouldShuffleOptions ? shuffleIds(optIds) : optIds;
         }
       }
       setOptionOrders(optMap);
@@ -279,7 +299,6 @@ export function ExamRunner({
     },
     [draftStorageKey, exam.questions, exam.shuffleOptions, exam.shuffleQuestions],
   );
-
   const startServerExamSession = useCallback(
     async (providedCode: string, restart = false) => {
       if (!authToken) return;
@@ -308,7 +327,6 @@ export function ExamRunner({
           }
           throw new Error(data.error || 'Không thể bắt đầu phiên làm bài thi.');
         }
-
         const offset = Date.parse(data.session.serverNow) - Date.now();
         setClockOffsetMs(Number.isFinite(offset) ? offset : 0);
         setServerSession(data.session);
@@ -324,7 +342,6 @@ export function ExamRunner({
     [authToken, exam.id],
   );
 
-  // Initialize on exam change
   useEffect(() => {
     autoSubmitTriggeredRef.current = false;
     setTabWarningBanner('');
@@ -332,7 +349,6 @@ export function ExamRunner({
     setUploadError('');
     setStartError('');
     setExpandedSolutions({});
-
     if (initialReviewAttempt) {
       setSubmitted(buildResultFromAttempt(initialReviewAttempt));
       setAnswers(hydrateAnswersFromAttempt(initialReviewAttempt));
@@ -342,13 +358,9 @@ export function ExamRunner({
       setServerSession(null);
       return;
     }
-
     setSubmitted(null);
     if (!isAuthenticated) return;
-
     initOrderAndDraft(true);
-
-    // Check if class code was cached in draft or not required
     let cachedCode = '';
     try {
       const raw = window.localStorage.getItem(draftStorageKey);
@@ -358,8 +370,7 @@ export function ExamRunner({
     } catch {
       cachedCode = '';
     }
-
-    if (exam.requiresClassCode && role !== 'admin' && !cachedCode) {
+    if (exam.requiresClassCode && role !== 'admin' && role !== 'teacher' && !cachedCode) {
       setNeedsClassCodeGate(true);
       setServerSession(null);
     } else {
@@ -378,7 +389,6 @@ export function ExamRunner({
     exam.questions,
   ]);
 
-  // Auto-save draft on every change while active
   useEffect(() => {
     if (!isAuthenticated || submitted || needsClassCodeGate) return;
     try {
@@ -426,6 +436,9 @@ export function ExamRunner({
       setSubmitError('');
       setIsSubmitting(true);
       try {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        }
         const res = await fetch(`/api/exams/${encodeURIComponent(exam.id)}/submit`, {
           method: 'POST',
           headers: {
@@ -444,13 +457,11 @@ export function ExamRunner({
         if (!res.ok || !data.result) {
           throw new Error(data.error || 'Không thể nộp bài thi.');
         }
-
         try {
           window.localStorage.removeItem(draftStorageKey);
         } catch {
           // Ignore storage error
         }
-
         setSubmitted(data);
         onAttemptSaved(exam.id, data.attempt);
       } catch (err) {
@@ -476,12 +487,10 @@ export function ExamRunner({
     ],
   );
 
-  // Server-synchronized countdown timer
   useEffect(() => {
     if (!isAuthenticated || submitted || needsClassCodeGate || !serverSession) return;
     const expiresAtMs = Date.parse(serverSession.expiresAt);
     if (!Number.isFinite(expiresAtMs)) return;
-
     const tick = () => {
       const syncedNow = Date.now() + clockOffsetMs;
       const left = Math.max(0, Math.floor((expiresAtMs - syncedNow) / 1000));
@@ -491,22 +500,18 @@ export function ExamRunner({
         void handleSubmitExam('timeout');
       }
     };
-
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [isAuthenticated, submitted, needsClassCodeGate, serverSession, clockOffsetMs, handleSubmitExam]);
 
-  // Basic anti-cheat tab/window switch detector
   useEffect(() => {
     if (!isAuthenticated || submitted || needsClassCodeGate || !serverSession) return;
-
     const recordSwitch = () => {
       if (isPickingEssayFileRef.current) return;
       const now = Date.now();
       if (now - lastTabEventAtRef.current < 1500) return;
       lastTabEventAtRef.current = now;
-
       setTabSwitchCount((prev) => {
         const next = prev + 1;
         setTabWarningBanner(
@@ -521,7 +526,6 @@ export function ExamRunner({
         return next;
       });
     };
-
     const onVisibility = () => {
       if (document.hidden) recordSwitch();
     };
@@ -535,7 +539,6 @@ export function ExamRunner({
         }, 800);
       }
     };
-
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
@@ -658,7 +661,6 @@ export function ExamRunner({
     initOrderAndDraft(false);
     void startServerExamSession(verifiedClassCode, true);
   };
-
   const handleSubmitQuestionReport = async (questionId: string, questionIndex: number) => {
     if (!authToken || !reportReason.trim() || reportSubmitting) return;
     setReportSubmitting(true);
@@ -688,13 +690,11 @@ export function ExamRunner({
     }
   };
 
-  // Pie chart data for post-exam review
   const reviewPieData = useMemo(() => {
     if (!submitted) return [];
     let correct = 0;
     let wrong = 0;
     let pendingOrSkipped = 0;
-
     for (const d of submitted.result.details) {
       if (d.pendingManualGrade) {
         pendingOrSkipped += 1;
@@ -710,7 +710,6 @@ export function ExamRunner({
         else wrong += 1;
       }
     }
-
     return [
       { name: 'Đúng', value: correct, color: '#10b981' },
       { name: 'Sai', value: wrong, color: '#ef4444' },
@@ -718,7 +717,6 @@ export function ExamRunner({
     ].filter((item) => item.value > 0);
   }, [submitted]);
 
-  // 1. Strict Account-Only Gate
   if (!isAuthenticated) {
     return (
       <div className="max-w-xl mx-auto px-4 sm:px-6 py-16">
@@ -755,7 +753,6 @@ export function ExamRunner({
     );
   }
 
-  // 2. Class Code Gate (if private to class code)
   if (needsClassCodeGate && !submitted) {
     return (
       <div className="max-w-lg mx-auto px-4 sm:px-6 py-16">
@@ -773,7 +770,6 @@ export function ExamRunner({
               </p>
             </div>
           </div>
-
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -818,17 +814,22 @@ export function ExamRunner({
       </div>
     );
   }
-
   const displayName =
     studentUser?.fullName || (role === 'admin' ? 'Quản trị viên (Thi thử)' : 'Học sinh');
   const isUrgentTime = !submitted && secondsLeft < 300;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* STICKY FIXED TOP HEADER */}
+    <div
+      onCopy={(e) => {
+        if (!submitted && role === 'student') e.preventDefault();
+      }}
+      onContextMenu={(e) => {
+        if (!submitted && role === 'student') e.preventDefault();
+      }}
+      className={`min-h-screen flex flex-col ${!submitted && role === 'student' ? 'select-none' : ''}`}
+    >
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Back + Exam Title + Student Name */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -849,7 +850,6 @@ export function ExamRunner({
             </div>
           </div>
 
-          {/* Center: Prominent Server-Synced Countdown Timer */}
           <div className="flex items-center justify-center shrink-0">
             {!submitted ? (
               <div
@@ -870,8 +870,18 @@ export function ExamRunner({
             )}
           </div>
 
-          {/* Right: Submit button */}
           <div className="flex items-center gap-2 shrink-0">
+            {!submitted && (
+              <button
+                type="button"
+                onClick={() => void handleToggleFullscreen()}
+                title="Bật/Tắt chế độ toàn màn hình tập trung làm bài"
+                className="p-2 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl cursor-pointer hidden sm:inline-flex items-center gap-1.5 text-xs font-medium"
+              >
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                <span>{isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</span>
+              </button>
+            )}
             {!submitted ? (
               <button
                 type="button"
@@ -896,7 +906,6 @@ export function ExamRunner({
       </header>
 
       <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
-        {/* Anti-Cheat Tab Warning Banner */}
         {tabWarningBanner && !submitted && (
           <div
             role="alert"
@@ -918,8 +927,6 @@ export function ExamRunner({
             {uploadError}
           </p>
         )}
-
-        {/* POST-EXAM SUMMARY HERO + PIE CHART */}
         {submitted && (
           <section
             aria-live="polite"
@@ -935,18 +942,14 @@ export function ExamRunner({
                   <span className="text-red-600 dark:text-red-400">· Tự động nộp do chuyển màn hình quá giới hạn</span>
                 )}
               </div>
-
               <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {submitted.result.score}/{submitted.result.total} điểm · {submitted.result.percentage}%
               </h2>
-
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {submitted.result.hasPendingManual
                   ? 'Các phần Trắc nghiệm, Đúng/Sai và Trả lời ngắn đã chấm tự động. Phần Tự luận nộp ảnh đang chờ giáo viên chấm bổ sung.'
                   : 'Đã hoàn tất chấm điểm. Nhấn “Xem hướng dẫn giải” bên dưới mỗi câu hỏi để đối chiếu lời giải chi tiết.'}
               </p>
-
-              {/* Section score summary strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
                 <div className="border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60">
                   <span className="block text-[11px] text-slate-500 dark:text-slate-400">Trắc nghiệm</span>
@@ -974,8 +977,6 @@ export function ExamRunner({
                 </div>
               </div>
             </div>
-
-            {/* Pie Chart Breakdown */}
             <div className="lg:col-span-4 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 pt-4 lg:pt-0 lg:pl-6">
               <div className="w-40 h-40 flex items-center justify-center">
                 <PieChart width={160} height={160}>
@@ -1011,10 +1012,7 @@ export function ExamRunner({
             </div>
           </section>
         )}
-
-        {/* 70% / 30% TWO-COLUMN WORKSPACE */}
         <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">
-          {/* LEFT 70%: QUESTION LIST */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             {orderedQuestions.map((question, qIndex) => {
               const qType = getQuestionType(question);
@@ -1024,7 +1022,6 @@ export function ExamRunner({
               const isMarked = Boolean(markedReview[question.id]);
               const isSolutionOpen = Boolean(expandedSolutions[question.id]);
 
-              // Apply option shuffle for trac_nghiem while keeping labels A, B, C, D sequential
               const orderedOptions = (() => {
                 const rawOpts = question.options ?? [];
                 const order = optionOrders[question.id];
@@ -1067,7 +1064,6 @@ export function ExamRunner({
                   id={`exam-question-${qIndex + 1}`}
                   className={`bg-white dark:bg-slate-900 border ${cardBorderClass} rounded-2xl p-5 sm:p-6 flex flex-col gap-4 transition-colors`}
                 >
-                  {/* Question Card Header */}
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 tabular-nums">
@@ -1077,7 +1073,6 @@ export function ExamRunner({
                         <MathText text={question.prompt} />
                       </h2>
                     </div>
-
                     <div className="flex items-center gap-2 shrink-0">
                       {!submitted && (
                         <button
@@ -1094,7 +1089,6 @@ export function ExamRunner({
                           {isMarked ? 'Đã đánh dấu' : 'Xem lại sau'}
                         </button>
                       )}
-
                       <button
                         type="button"
                         onClick={() => {
@@ -1109,7 +1103,6 @@ export function ExamRunner({
                         <Flag className="w-3 h-3" aria-hidden="true" />
                         Báo lỗi
                       </button>
-
                       {detail && (
                         <span
                           className={`text-xs font-semibold inline-flex items-center gap-1 tabular-nums ${
@@ -1138,7 +1131,6 @@ export function ExamRunner({
                     </div>
                   </div>
 
-                  {/* Inline Report Form */}
                   {reportingQuestionId === question.id && (
                     <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-col gap-2">
                       <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -1163,8 +1155,6 @@ export function ExamRunner({
                       </div>
                     </div>
                   )}
-
-                  {/* Centered Responsive Question Image */}
                   {question.imageUrl && (
                     <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-slate-50/70 dark:bg-slate-950 flex justify-center">
                       <img
@@ -1175,7 +1165,6 @@ export function ExamRunner({
                     </div>
                   )}
 
-                  {/* DẠNG 1: TRẮC NGHIỆM 4 LỰA CHỌN (Large buttons, Dark Blue selected) */}
                   {qType === 'trac_nghiem' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label={`Câu ${qIndex + 1}`}>
                       {orderedOptions.map((opt, oIdx) => {
@@ -1229,7 +1218,6 @@ export function ExamRunner({
                     </div>
                   )}
 
-                  {/* DẠNG 2: ĐÚNG / SAI (4 Ý a, b, c, d cố định thứ tự) */}
                   {qType === 'dung_sai' && (
                     <div className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                       {(question.trueFalseItems ?? []).map((item) => {
@@ -1260,7 +1248,6 @@ export function ExamRunner({
                                 </span>
                               )}
                             </div>
-
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
@@ -1302,8 +1289,7 @@ export function ExamRunner({
                     </div>
                   )}
 
-                  {/* DẠNG 3: TRẢ LỜI NGẮN (Centered large input + decimal note) */}
-                  {qType === 'tra_loi_ngan' && (
+{qType === 'tra_loi_ngan' && (
                     <div className="flex flex-col items-center gap-2 bg-slate-50/60 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
                       <input
                         id={`short-input-${question.id}`}
@@ -1326,7 +1312,6 @@ export function ExamRunner({
                     </div>
                   )}
 
-                  {/* DẠNG 4: TỰ LUẬN NỘP ẢNH (Dashed dropzone + camera/gallery + thumbnails) */}
                   {qType === 'tu_luan' && (
                     <div className="flex flex-col gap-3">
                       {!submitted && (
@@ -1354,7 +1339,6 @@ export function ExamRunner({
                                 }}
                               />
                             </label>
-
                             <label
                               onClick={markPickingEssayFile}
                               className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
@@ -1375,7 +1359,6 @@ export function ExamRunner({
                           </div>
                         </div>
                       )}
-
                       {(currentAns?.essayImageUrls ?? detail?.essayImageUrls ?? []).length > 0 ? (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                           {(currentAns?.essayImageUrls ?? detail?.essayImageUrls ?? []).map((url) => (
@@ -1408,7 +1391,6 @@ export function ExamRunner({
                           </p>
                         )
                       )}
-
                       {submitted && detail?.manualFeedback && (
                         <div className="text-xs text-blue-900 dark:text-blue-200 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-xl px-3.5 py-2.5">
                           <strong>Nhận xét của giáo viên:</strong> {detail.manualFeedback}
@@ -1416,8 +1398,6 @@ export function ExamRunner({
                       )}
                     </div>
                   )}
-
-                  {/* POST-SUBMIT COLLAPSIBLE DETAILED SOLUTION */}
                   {submitted && (solutionText || solutionImageUrl) && (
                     <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex flex-col gap-2">
                       <button
@@ -1438,7 +1418,6 @@ export function ExamRunner({
                         )}
                         Xem hướng dẫn giải
                       </button>
-
                       {isSolutionOpen && (
                         <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col gap-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                           {solutionText && (
@@ -1472,7 +1451,6 @@ export function ExamRunner({
                 {answeredCount}/{orderedQuestions.length} đã làm
               </span>
             </div>
-
             <div className="grid grid-cols-5 gap-2">
               {orderedQuestions.map((q, idx) => {
                 const isAnswered = isQuestionAnswered(getQuestionType(q), answers[q.id]);
