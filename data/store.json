@@ -1,0 +1,305 @@
+{
+  "exams": [
+    {
+      "id": "exam-sample-raft",
+      "title": "Đề kiểm tra Hệ phân tán & Thuật toán Raft",
+      "subject": "Hệ phân tán",
+      "description": "Đề trắc nghiệm 5 câu kiểm tra kiến thức về bầu chọn Leader, sao chép Log và quy tắc Quorum trong cụm phân tán.",
+      "authorName": "Nhóm Học thuật",
+      "durationMinutes": 10,
+      "createdAt": "2026-12-08T08:00:00.000Z",
+      "isSample": true,
+      "questions": [
+        {
+          "id": "q-1",
+          "prompt": "Trong một cụm Raft gồm 5 máy chủ, ứng cử viên cần tối thiểu bao nhiêu phiếu để trở thành Leader?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "2 phiếu"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "3 phiếu"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "4 phiếu"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "5 phiếu"
+            }
+          ],
+          "correctOptionId": "o-2",
+          "explanation": "Raft yêu cầu đa số tuyệt đối (N/2 + 1). Với N = 5, quorum tối thiểu là 3 phiếu."
+        },
+        {
+          "id": "q-2",
+          "prompt": "Cơ chế nào giúp Raft hạn chế tình trạng chia phiếu kéo dài khi bầu chọn Leader?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "Chọn nút có địa chỉ IP nhỏ nhất"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "Dùng thời gian chờ bầu chọn ngẫu nhiên (150ms–300ms)"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "Tạm dừng toàn bộ cụm trong 10 giây"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "Cho phép nhiều Leader cùng hoạt động song song"
+            }
+          ],
+          "correctOptionId": "o-2",
+          "explanation": "Thời gian chờ ngẫu nhiên giúp một ứng cử viên hết giờ trước và thu thập đủ phiếu trước các nút khác."
+        },
+        {
+          "id": "q-3",
+          "prompt": "Hai trường nào trong AppendEntries RPC dùng để kiểm tra tính khớp của nhật ký (Log Matching)?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "prevLogIndex và prevLogTerm"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "leaderId và commitIndex"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "nodePort và heartbeatMs"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "clientId và sequenceNum"
+            }
+          ],
+          "correctOptionId": "o-1",
+          "explanation": "Follower kiểm tra prevLogIndex và prevLogTerm để phát hiện sai lệch ngay lập tức."
+        },
+        {
+          "id": "q-4",
+          "prompt": "Điều gì xảy ra nếu một Leader cũ bị cô lập ở phân vùng thiểu số kết nối lại với cụm chính?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "Nó ghi đè toàn bộ log của Leader mới"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "Nó phát hiện nhiệm kỳ cao hơn và lập tức chuyển về Follower"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "Nó tự động khởi động lại cả cụm"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "Cụm giữ cả hai Leader vĩnh viễn"
+            }
+          ],
+          "correctOptionId": "o-2",
+          "explanation": "Bất kỳ nút nào nhận thông điệp có term lớn hơn đều lập tức hạ cấp về trạng thái Follower."
+        },
+        {
+          "id": "q-5",
+          "prompt": "Khi nào một mục log mới được xem là đã commit an toàn?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "Ngay khi Leader ghi vào RAM cục bộ"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "Khi toàn bộ 100% máy chủ trong cụm xác nhận"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "Khi Leader đã sao chép mục thuộc term hiện tại lên đa số máy chủ"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "Sau khi hết nhiệm kỳ hiện tại"
+            }
+          ],
+          "correctOptionId": "o-3",
+          "explanation": "Chỉ cần đa số (quorum) lưu thành công mục thuộc term hiện tại, mục đó được coi là committed."
+        }
+      ],
+      "attempts": [
+        {
+          "id": "att-b7e06767",
+          "studentName": "Minh Anh",
+          "score": 2,
+          "total": 5,
+          "percentage": 40,
+          "submittedAt": "2026-12-08T17:26:32.740Z"
+        }
+      ]
+    },
+    {
+      "id": "exam-sample-dsa",
+      "title": "Đề ôn tập Cấu trúc dữ liệu & Giải thuật",
+      "subject": "Cấu trúc dữ liệu",
+      "description": "Bài trắc nghiệm ngắn 4 câu ôn tập độ phức tạp thuật toán, ngăn xếp, hàng đợi và cây tìm kiếm.",
+      "authorName": "Câu lạc bộ Thuật toán",
+      "durationMinutes": 8,
+      "createdAt": "2026-12-08T07:30:00.000Z",
+      "isSample": true,
+      "questions": [
+        {
+          "id": "q-1",
+          "prompt": "Cấu trúc dữ liệu nào hoạt động theo nguyên tắc FIFO (Vào trước – Ra trước)?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "Ngăn xếp (Stack)"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "Hàng đợi (Queue)"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "Cây nhị phân"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "Đống cực đại (Max Heap)"
+            }
+          ],
+          "correctOptionId": "o-2",
+          "explanation": "Queue xử lý phần tử được thêm vào sớm nhất trước tiên (First-In, First-Out)."
+        },
+        {
+          "id": "q-2",
+          "prompt": "Độ phức tạp tìm kiếm nhị phân (Binary Search) trên mảng đã sắp xếp có N phần tử là bao nhiêu?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "O(1)"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "O(log N)"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "O(N)"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "O(N log N)"
+            }
+          ],
+          "correctOptionId": "o-2",
+          "explanation": "Mỗi bước tìm kiếm nhị phân loại bỏ một nửa không gian tìm kiếm, cho độ phức tạp O(log N)."
+        },
+        {
+          "id": "q-3",
+          "prompt": "Thuật toán duyệt đồ thị theo chiều rộng (BFS) thường sử dụng cấu trúc dữ liệu nào?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "Hàng đợi (Queue)"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "Ngăn xếp (Stack)"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "Danh sách liên kết vòng"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "Cây AVL"
+            }
+          ],
+          "correctOptionId": "o-1",
+          "explanation": "BFS thăm các đỉnh theo từng lớp khoảng cách tăng dần nên sử dụng Queue."
+        },
+        {
+          "id": "q-4",
+          "prompt": "Trong trường hợp xấu nhất khi cây tìm kiếm nhị phân (BST) bị lệch hoàn toàn, độ phức tạp tìm kiếm là?",
+          "options": [
+            {
+              "id": "o-1",
+              "label": "A",
+              "text": "O(1)"
+            },
+            {
+              "id": "o-2",
+              "label": "B",
+              "text": "O(log N)"
+            },
+            {
+              "id": "o-3",
+              "label": "C",
+              "text": "O(N)"
+            },
+            {
+              "id": "o-4",
+              "label": "D",
+              "text": "O(N^2)"
+            }
+          ],
+          "correctOptionId": "o-3",
+          "explanation": "Khi BST suy biến thành danh sách liên kết, chiều cao cây bằng N nên tìm kiếm mất O(N)."
+        }
+      ],
+      "attempts": []
+    }
+  ],
+  "attempts": [],
+  "examSessions": {},
+  "errorReports": [],
+  "libraryDocs": [],
+  "customFolders": [],
+  "folderExamLinks": {},
+  "notebookTopics": [],
+  "notebookDocs": [],
+  "adminCredential": null,
+  "students": [],
+  "homeworks": [],
+  "teachers": [],
+  "classMaterialFolders": [],
+  "classMaterialFiles": []
+}

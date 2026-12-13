@@ -1,0 +1,6 @@
+{
+  "name": "FolioNote — Video Study Companion",
+  "description": "Upload lecture and product-demo videos to extract timestamped chapter takeaways, verbatim key quotes, and interactive review flashcards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

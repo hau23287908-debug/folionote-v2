@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FolioNote — Đề thi online, Thư viện đề thi, Thư viện tài liệu & Thống kê kết quả</title>
+    <meta name="description" content="Nền tảng học tập đa phân khu: Đề thi online làm bài trực tuyến, Thư viện đề thi theo cấp học, Thư viện tài liệu chuyên đề và Thống kê kết quả cho quản trị viên." />
+    <meta property="og:title" content="FolioNote — Đề thi online, Thư viện đề thi, Thư viện tài liệu & Thống kê kết quả" />
+    <meta property="og:description" content="Nền tảng học tập đa phân khu: Đề thi online làm bài trực tuyến, Thư viện đề thi theo cấp học, Thư viện tài liệu chuyên đề và Thống kê kết quả cho quản trị viên." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      try {
+        if (localStorage.getItem('folionote-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+      window.addEventListener(
+        'error',
+        function (event) {
+          var filename = (event && event.filename) || '';
+          var stack = (event && event.error && event.error.stack) || '';
+          if (
+            filename.indexOf('chrome-extension://') === 0 ||
+            String(stack).indexOf('chrome-extension://') !== -1
+          ) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+    </script>
+  </head>
+  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
